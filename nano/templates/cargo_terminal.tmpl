@@ -1,0 +1,70 @@
+<!--
+    Cargo Terminal Interface for R.E.D./B.L.U.E. Cargo Machines
+    See: code/modules/placeholder/placeholder.dm
+-->
+
+<!-- Main navigation - Category List or Item List -->
+{{if !data.selected_category}}
+    <!-- Category Selection View -->
+    {{for data.categories}}
+        <div class="item">
+            {{:helper.link(value.name, 'folder-open', {'select_category' : value.name}, value.selected ? 'selected' : null)}}
+        </div>
+    {{empty}}
+        <div class="item">
+            <span class="average">No categories available.</span>
+        </div>
+    {{/for}}
+
+{{else}}
+    <!-- Item Selection View for selected category -->
+    <div class="item">
+        {{:helper.link('Back', 'arrowreturn-1-w', {'back_to_categories' : 1})}}
+        <b>{{:data.selected_category}}</b>
+    </div>
+
+    <table style="width:100%">
+        <tr>
+            <th style="width:60%">Item</th>
+            <th style="width:20%">Price</th>
+            <th style="width:20%">Order</th>
+        </tr>
+        {{for data.items}}
+            <tr>
+                <td>
+                    {{if value.can_afford}}
+                        <span class="good">{{:value.name}}</span>
+                    {{else}}
+                        <span class="average">{{:value.name}}</span>
+                    {{/if}}
+                </td>
+                <td>
+                    {{if value.can_afford}}
+                        <span class="good">{{:value.price}} Cr</span>
+                    {{else}}
+                        <span class="bad">{{:value.price}} Cr</span>
+                    {{/if}}
+                </td>
+                <td>
+                    {{:helper.link('Order', 'cart', {'order_item' : value.index}, value.can_afford ? null : 'disabled')}}
+                </td>
+            </tr>
+        {{empty}}
+            <tr>
+                <td colspan="3">
+                    <span class="average">No items in this category.</span>
+                </td>
+            </tr>
+        {{/for}}
+    </table>
+{{/if}}
+
+<hr>
+
+<!-- Balance display and Artillery button at bottom, same line -->
+<div class="item">
+    <div class="link hasIcon" style="cursor:default;"><div class="uiIcon16 icon-calculator"></div> Balance: {{:data.balance}} Cr</div>
+    {{if data.has_artillery}}
+        {{:helper.link('Artillery', 'gear', {'artillery' : 1}, null, 'redButton')}}
+    {{/if}}
+</div>

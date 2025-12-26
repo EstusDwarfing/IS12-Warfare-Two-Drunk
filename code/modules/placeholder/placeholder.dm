@@ -199,243 +199,320 @@ GLOBAL_LIST_EMPTY(faction_dosh)
 		return
 */
 
-/obj/machinery/kaos/cargo_machine/attack_hand(mob/living/user as mob) // notice: find a way to sync both versions without having them be duplicates // Done, ignore this notice
-	var/machine_input
+/obj/machinery/kaos/cargo_machine/attack_hand(mob/living/user as mob)
 	if(!CanPhysicallyInteract(user))
 		return
-	if (useable)
-		set_light(3, 3,"#ebc683")
-		machine_input = input(user, "CARGO MACHINE.") as null|anything in INPUTS
-	else if (!useable)
+
+	if(!useable)
 		to_chat(user, "\icon[src]The machine is currently busy processing something..")
 		playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.3)
-	if(machine_input == "CHECK BALANCE" && useable)
-		if(GLOB.faction_dosh[id] > 0)
-			playsound(src, "keyboard_sound", 100, 1)
-			to_chat(user, "\icon[src]The machine has [GLOB.faction_dosh[id]] credits.")
-			playsound(src.loc, 'sound/machines/rpf/consolebeep.ogg', 100, 0.5)
-		else
-			to_chat(user, "\icon[src]The machine has no credits.")
-			playsound(src.loc, 'sound/machines/rpf/consolebeep.ogg', 100, 0.5)
-	else if(machine_input == "BROWSE CATALOG" && useable)
-		if(!pads)
-			to_chat(user, "\icon[src]ERROR. NO LINKED CARGO PADS. REESTABLISH CONNECTION AND TRY AGAIN.")
-			playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-		else if(pads.len > 0)
-			playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-			var/list/CATEGORY_INPUTS = list()
-			for(var/category in categories)
-				CATEGORY_INPUTS += "- [category]"
-			var/selected_category = input(user, "CHOOSE A CATEGORY TO BROWSE.") as null|anything in CATEGORY_INPUTS
-			if(selected_category=="- Artillery")
-				playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-				var/line_input = sanitize(input(user, "ENTER LOGIN.", "[name]", "")) // remove hint when we're done
-				line_input = sanitize(line_input)
-				if(!line_input)
-					to_chat(user, "\icon[src]You must enter the password to proceed.")
-					playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-					set_light(0)
-				else
-					if(line_input == GLOB.cargo_password)
-						playsound(src, "switch_sound", 100, 1)
-						to_chat(user, "\icon[src]Welcome, <span class='warning'>Captain</span>.")
-						playsound(src.loc, 'sound/machines/rpf/consolebeep.ogg', 100, 0.5)
-						var/x_input = input(user, "Please input the X coordinate.") as num
-						if(x_input)
-							playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-							var/y_input = input(user, "Please input the Y coordinate.") as num
-							var/costofartillery = 550 // shitty way to go about it. redo this someday.
-							if(y_input && GLOB.faction_dosh[id] >= costofartillery && CanPhysicallyInteract(user))
-								var/turf/turf_to_drop = locate(x_input,y_input,2)
-								if(istype(turf_to_drop.loc, /area/warfare/battlefield/no_mans_land) || istype(turf_to_drop.loc, /area/warfare/battlefield/capture_point/mid))
-									playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-									to_chat(user, "\icon[src]<span class='danger'>ENGAGING ARTILLERY FIRE AT LOCATION: \n\icon[src]X coordinate[x_input], Y coordinate [y_input].\n")
-									to_chat(world, uppertext("<font size=5><b>INCOMING!! NO MAN'S LAND!!</b></font>"))
-									for(var/obj/machinery/light/l in GLOB.lights)
-										if(!prob(7)) continue
-										l.flicker()
-									spawn(1 SECOND)
-										for(var/i = 1, i<3, i++) // it sounds nicer when its delayed.
-											sound_to(world, 'sound/effects/arty_distant.ogg')
-											sleep(50)
-									GLOB.faction_dosh[id] -= costofartillery
-									playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
-									spawn(8 SECONDS)
-										artillery_barage(x_input,y_input,2) // artillery used console cords so unfortunate cap was blown to smithereens with his own artillery barrage
-								else
-									playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-									to_chat(user, "\icon[src]The coordinates were invalid, <span class='warning'>Captain</span>.")
-									set_light(0)
-							else if(y && GLOB.faction_dosh[id] < costofartillery)
-								playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-								to_chat(user, "\icon[src]You are unable to afford an artillery strike, <span class='warning'>Captain</span>.")
-								set_light(0)
-							else if(!y)
-								playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-								to_chat(user, "\icon[src]Please input the Y coordinate</span>.")
-								set_light(0)
-						else
-							playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-							to_chat(user, "\icon[src]Please input the X coordinate.")
-							set_light(0)
-						//var/machine_input = input(user, "CARGO MACHINE.") as null|anything in INPUTS // Figure out how to make this work without breaking the machine
-					else
-						to_chat(user, "\icon[src]Incorrect password provided.")
-						playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-						set_light(0)
-			else if(selected_category && useable)
-				playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-				var/list/PRODUCT_INPUTS = list()
-				for(var/product in products)
-					if("- " + product["category"] == selected_category)
-						PRODUCT_INPUTS += "- [product["name"]] -- [product["price"]] credits"
-				PRODUCT_INPUTS += "-- Return --"
-				var/selected_product = input(user, "CHOOSE A PRODUCT TO PURCHASE.") as null|anything in PRODUCT_INPUTS
-				//to_chat(user, "\icon[src]PRODUCTS: [products]") // broken devmsg
-				if((selected_product=="-- Return --") && useable)
-					playsound(src.loc, "sound/machines/rpf/UI_labelselect.ogg", 100, 0.15)
-				else if(selected_product && useable && CanPhysicallyInteract(user))
-					playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
-					var/pos1 = findtext(selected_product, "- ") + 2
-					var/pos2 = findtext(selected_product, " --")
-					var/productname = copytext(selected_product, pos1, pos2)
-					var/product
-					for(var/p in products)
-						if(p["name"] == productname)
-							product = p
-							break
-					productname = product["name"]
-					var/productprice = product["price"]
-					var/productpath = product["path"]
-					var/productwill_contain
-					if(product["willcontain"])
-						productwill_contain = product["willcontain"]
-					var/turf/pickedloc
-					var/list/clear_turfs = list()
-					var/obj/structure/cargo_pad/pickedpad
-					if(useable && selected_category == "- Units")
-						if(productprice <= GLOB.faction_dosh[id])
-							if(productname == "Reinforcements")
-								/*
-								if(id == BLUE_TEAM)
-									var/newcount = SSwarfare.blue.left + 5
-									SSwarfare.blue.left = newcount
-									playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
-									GLOB.faction_dosh[id] -= productprice
-									return
-								if(id == RED_TEAM)
-									var/newcount = SSwarfare.red.left + 5
-									SSwarfare.red.left = newcount
-									playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
-									GLOB.faction_dosh[id] -= productprice
-									return
-								else
-									playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-									GLOB.faction_dosh[id] -= productprice
-									return
-								*/
-								to_chat(user, SPAN_YELLOW("\icon[src]You have been barred from further purchases of reinforcements\n\n\icon[src]Please consult a technician if you believe this decision was made in error."))
-								playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-								return
-							else
-								playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
-								var/datum/job/team_job = SSjobs.GetJobByType(productpath) //Open up the corresponding job on that team.
-								if(team_job.total_positions < 1)//You can only buy a guy if he's not dead.
-									SSjobs.allow_one_more(team_job.title)
-									GLOB.faction_dosh[id] -= productprice
-								else
-									playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-									to_chat(user, "\icon[src]There are no more units available to send at the moment.")
-								return
-						else
-							to_chat(user, "\icon[src]You lack the required funding to purchase this product.")
-							playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-							return
-					//var/list/cargoturfs = list()
-				//	var/hasdenseobject
-					if(productprice <= GLOB.faction_dosh[id]) // This shitcode works! Checks for dense objects on the turf!
-						reconnectpads() // let's be cheeky and silently reocnnect it just incase one got deleted
-						for(var/obj/structure/cargo_pad/pad in pads)
-							if(get_dense_objects_on_turf(get_turf(pad)).len <= 0)
-								clear_turfs += pad
-							else
-								continue
-						pickedpad = pick(clear_turfs)
-						pickedloc = get_turf(pickedpad)
-					if(!clear_turfs)
-						to_chat(user, "\icon[src]ERROR. ALL PADS OCCUPIED. MAKE SPACE AND TRY AGAIN.")
-						playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-						return
-					if(!pads) // if this somehow were to happen id be in awe.
-						to_chat(user, "\icon[src]ERROR. NO LINKED CARGO PADS. REESTABLISH CONNECTION AND TRY AGAIN.")
-						playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-						return
-					else if(productprice <= GLOB.faction_dosh[id])
-						useable = FALSE
-						playsound(src.loc, 'sound/machines/rpf/cargo_starttp.ogg', 100, 0)
-						spawn(2.2 SECONDS)
-						//	pad.lightup()
-							pickedpad.isselected()
-							var/obj/glowobj = new /obj/effect/overlay/cargopadglow(pickedloc)
-							playsound(pickedpad.loc, 'sound/machines/rpf/cargo_endtp.ogg', 200, 0)
-							spawn(2.65 SECONDS)
-								var/datum/effect/effect/system/spark_spread/sparks = new /datum/effect/effect/system/spark_spread()
-								sparks.set_up(3, 0, pickedloc)
-								sparks.start()
-								pickedpad.isselectedbrighter()
-								var/list/togib = get_people_on_turf(get_turf(pickedpad))
-								var/spawn_gibs = FALSE
-								for(var/mob/gibthisguy in togib)
-									if(gibthisguy.resting)
-										log_and_message_admins("[gibthisguy] has <span class='danger'>gibbed themselves</span> on the following cargo pad: [pickedpad]!")
-										gibthisguy.gib()
-									else
-										if(ishuman(gibthisguy))
-											var/mob/living/carbon/human/leg_removal = gibthisguy
-											var/obj/item/organ/external/L = leg_removal.get_organ(BP_L_LEG)
-											var/obj/item/organ/external/R = leg_removal.get_organ(BP_R_LEG)
-											if(L)
-												L.droplimb()
-											if(R)
-												R.droplimb()
-											new/obj/effect/gibspawner/human(get_turf(pickedpad))
-											spawn_gibs = TRUE
-								if(spawn_gibs)
-									new/obj/effect/gibspawner/human(get_turf(pickedpad))
-								var/to_spawn = product["path"]
-								var/obj/A = new to_spawn(pickedloc)
-								A.desc = "A [productname] crate."
-								A.name = "[productname] crate"
-								if(productwill_contain) // hopefully this will prevent runtimes
-									create_objects_in_loc(A, productwill_contain)
-							spawn(2.7 SECONDS)
-								pickedpad.isselected()
-					//				pad.lightdown()
-						//A.SetName("[productname]")
-								GLOB.faction_dosh[id] -= productprice
-								spawn(0.1 SECONDS)
-									qdel(glowobj)
-									pickedpad.isdeselected()
-								playsound(src.loc, 'sound/machines/rpf/transcriptprint.ogg', 90, 0)
-								spawn(2 SECONDS)
-									resetlightping()
-									playsound(src.loc, 'sound/machines/rpf/ChatMsg.ogg', 100, 0)
-									useable = TRUE
+		return
 
-					else if(productprice > GLOB.faction_dosh[id])
-						to_chat(user, "\icon[src]Insufficient funds to purchase [product["name"]].")
+	set_light(3, 3, "#ebc683")
+	ui_interact(user)
+
+// NanoUI variables for cargo machine state
+/obj/machinery/kaos/cargo_machine
+	var/selected_category = null
+	var/list/selected_product = null
+	var/confirming_purchase = FALSE
+
+// Auto-close UI when player walks away
+/obj/machinery/kaos/cargo_machine/CanUseTopic(mob/user, datum/topic_state/state)
+	if(!Adjacent(user))
+		return STATUS_CLOSE
+	return ..()
+
+/obj/machinery/kaos/cargo_machine/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = 1)
+	var/list/data = get_ui_data()
+
+	ui = SSnanoui.try_update_ui(user, src, ui_key, ui, data, force_open)
+	if(!ui)
+		ui = new(user, src, ui_key, "cargo_terminal.tmpl", "[name]", 650, 750)
+		ui.set_initial_data(data)
+		ui.open()
+		ui.set_auto_update(1)
+
+/obj/machinery/kaos/cargo_machine/proc/get_ui_data()
+	var/list/data = list()
+
+	data["balance"] = GLOB.faction_dosh[id]
+	data["faction"] = id
+	data["faction_name"] = (id == RED_TEAM) ? "R.E.D." : "B.L.U.E."
+
+	// Build category list
+	var/list/cat_list = list()
+	for(var/cat_name in categories)
+		if(cat_name == "Artillery") // Skip artillery from normal menu
+			continue
+		var/item_count = 0
+		for(var/product in products)
+			if(product["category"] == cat_name)
+				item_count++
+		cat_list += list(list(
+			"name" = cat_name,
+			"count" = item_count,
+			"selected" = (cat_name == selected_category)
+		))
+	data["categories"] = cat_list
+	data["selected_category"] = selected_category
+	data["has_artillery"] = ("Artillery" in categories)
+
+	// Build items list for selected category
+	var/list/items = list()
+	if(selected_category)
+		var/cat_item_index = 1
+		for(var/product in products)
+			if(product["category"] == selected_category)
+				var/price = product["price"]
+				var/can_afford = (GLOB.faction_dosh[id] >= price)
+				items += list(list(
+					"index" = cat_item_index,
+					"name" = product["name"],
+					"price" = price,
+					"description" = product["description"] ? product["description"] : "",
+					"can_afford" = can_afford,
+					"selected" = (product == selected_product)
+				))
+				cat_item_index++
+	data["items"] = items
+
+	// Purchase confirmation data
+	data["confirming"] = confirming_purchase
+	if(confirming_purchase && selected_product)
+		data["confirm_item_name"] = selected_product["name"]
+		data["confirm_item_price"] = selected_product["price"]
+		data["confirm_item_desc"] = selected_product["description"] ? selected_product["description"] : "No description available."
+		data["confirm_can_afford"] = (GLOB.faction_dosh[id] >= selected_product["price"])
+
+	// Cargo pad status
+	reconnectpads()
+	data["has_pads"] = (pads && length(pads) > 0)
+	data["pad_count"] = pads ? length(pads) : 0
+
+	return data
+
+/obj/machinery/kaos/cargo_machine/OnTopic(user, href_list)
+	if(!useable)
+		to_chat(user, "\icon[src]The machine is currently busy processing something..")
+		playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.3)
+		return TOPIC_HANDLED
+
+	if(href_list["select_category"])
+		var/cat_name = href_list["select_category"]
+		if(cat_name in categories)
+			selected_category = cat_name
+			playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
+		return TOPIC_REFRESH
+
+	if(href_list["order_item"])
+		var/item_index = text2num(href_list["order_item"])
+		if(selected_category && item_index)
+			// Find the product at this index within the selected category
+			var/current_index = 1
+			var/list/product = null
+			for(var/p in products)
+				if(p["category"] == selected_category)
+					if(current_index == item_index)
+						product = p
+						break
+					current_index++
+
+			if(!product)
+				return TOPIC_REFRESH
+
+			var/price = product["price"]
+			var/productname = product["name"]
+
+			if(GLOB.faction_dosh[id] < price)
+				to_chat(user, "\icon[src]Insufficient funds to purchase [productname].")
+				playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+				return TOPIC_REFRESH
+
+			// Handle Units category specially
+			if(selected_category == "Units")
+				selected_product = product
+				return handle_unit_purchase(user)
+
+			// Check for cargo pads
+			reconnectpads()
+			if(!pads || !length(pads))
+				to_chat(user, "\icon[src]ERROR. NO LINKED CARGO PADS. REESTABLISH CONNECTION AND TRY AGAIN.")
+				playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+				return TOPIC_REFRESH
+
+			// Find a clear pad
+			var/list/clear_turfs = list()
+			for(var/obj/structure/cargo_pad/pad in pads)
+				if(get_dense_objects_on_turf(get_turf(pad)).len <= 0)
+					clear_turfs += pad
+
+			if(!length(clear_turfs))
+				to_chat(user, "\icon[src]ERROR. ALL PADS OCCUPIED. MAKE SPACE AND TRY AGAIN.")
+				playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+				return TOPIC_REFRESH
+
+			var/obj/structure/cargo_pad/pickedpad = pick(clear_turfs)
+			var/turf/pickedloc = get_turf(pickedpad)
+
+			// Perform the purchase
+			useable = FALSE
+			GLOB.faction_dosh[id] -= price
+			playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
+
+			spawn_cargo(pickedpad, pickedloc, product)
+
+		return TOPIC_REFRESH
+
+	if(href_list["artillery"])
+		playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
+		var/line_input = sanitize(input(user, "ENTER LOGIN.", "[name]", ""))
+		if(!line_input)
+			to_chat(user, "\icon[src]You must enter the password to proceed.")
+			playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+			set_light(0)
+			return TOPIC_REFRESH
+
+		if(line_input == GLOB.cargo_password)
+			playsound(src, "switch_sound", 100, 1)
+			to_chat(user, "\icon[src]Welcome, <span class='warning'>Captain</span>.")
+			playsound(src.loc, 'sound/machines/rpf/consolebeep.ogg', 100, 0.5)
+			var/x_input = input(user, "Please input the X coordinate.") as num
+			if(x_input)
+				playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
+				var/y_input = input(user, "Please input the Y coordinate.") as num
+				var/costofartillery = 550
+				if(y_input && GLOB.faction_dosh[id] >= costofartillery && CanPhysicallyInteract(user))
+					var/turf/turf_to_drop = locate(x_input,y_input,2)
+					if(istype(turf_to_drop.loc, /area/warfare/battlefield/no_mans_land) || istype(turf_to_drop.loc, /area/warfare/battlefield/capture_point/mid))
+						playsound(src.loc, "sound/machines/rpf/press1.ogg", 100, 0.7)
+						to_chat(user, "\icon[src]<span class='danger'>ENGAGING ARTILLERY FIRE AT LOCATION: \n\icon[src]X coordinate[x_input], Y coordinate [y_input].\n")
+						to_chat(world, uppertext("<font size=5><b>INCOMING!! NO MAN'S LAND!!</b></font>"))
+						for(var/obj/machinery/light/l in GLOB.lights)
+							if(!prob(7)) continue
+							l.flicker()
+						spawn(1 SECOND)
+							for(var/i = 1, i<3, i++)
+								sound_to(world, 'sound/effects/arty_distant.ogg')
+								sleep(50)
+						GLOB.faction_dosh[id] -= costofartillery
+						playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
+						spawn(8 SECONDS)
+							artillery_barage(x_input,y_input,2)
+					else
 						playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-						return 0
-					else if(clear_turfs.len <= 0)
-						to_chat(user, "\icon[src]No space to drop off [product["name"]].")
-						playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
-						return
-					else if(pickedloc == null)
-						to_chat(user, "\icon[src]FATAL ERROR.")
-						return
-					else//I know these returns aren't needed they just make me feel better ok? Fuck you.
-						to_chat(user, "\icon[src]An UNKNOWN error has occured.")
-						return
+						to_chat(user, "\icon[src]The coordinates were invalid, <span class='warning'>Captain</span>.")
+						set_light(0)
+				else if(y_input && GLOB.faction_dosh[id] < costofartillery)
+					playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+					to_chat(user, "\icon[src]You are unable to afford an artillery strike, <span class='warning'>Captain</span>.")
+					set_light(0)
+				else if(!y_input)
+					playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+					to_chat(user, "\icon[src]Please input the Y coordinate.</span>.")
+					set_light(0)
+			else
+				playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+				to_chat(user, "\icon[src]Please input the X coordinate.")
+				set_light(0)
+		else
+			to_chat(user, "\icon[src]Incorrect password provided.")
+			playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+			set_light(0)
+		return TOPIC_REFRESH
+
+	if(href_list["back_to_categories"])
+		playsound(src.loc, "sound/machines/rpf/UI_labelselect.ogg", 100, 0.15)
+		selected_category = null
+		return TOPIC_REFRESH
+
+	return TOPIC_NOACTION
+
+/obj/machinery/kaos/cargo_machine/proc/handle_unit_purchase(mob/user)
+	var/price = selected_product["price"]
+	var/productname = selected_product["name"]
+	var/productpath = selected_product["path"]
+
+	if(productname == "Reinforcements")
+		to_chat(user, SPAN_YELLOW("\icon[src]You have been barred from further purchases of reinforcements\n\n\icon[src]Please consult a technician if you believe this decision was made in error."))
+		playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+		confirming_purchase = FALSE
+		selected_product = null
+		return TOPIC_REFRESH
+
+	playsound(src.loc, 'sound/machines/rpf/sendmsgcargo.ogg', 100, 0)
+	var/datum/job/team_job = SSjobs.GetJobByType(productpath)
+	if(team_job.total_positions < 1)
+		SSjobs.allow_one_more(team_job.title)
+		GLOB.faction_dosh[id] -= price
+		to_chat(user, "\icon[src]Unit requisition approved. [productname] slot has been opened.")
+	else
+		playsound(src.loc, 'sound/machines/rpf/denybeep.ogg', 100, 0.5)
+		to_chat(user, "\icon[src]There are no more units available to send at the moment.")
+
+	confirming_purchase = FALSE
+	selected_product = null
+	return TOPIC_REFRESH
+
+/obj/machinery/kaos/cargo_machine/proc/spawn_cargo(obj/structure/cargo_pad/pickedpad, turf/pickedloc, list/product)
+	var/productname = product["name"]
+	var/productwill_contain = product["willcontain"]
+	var/productpath = product["path"]
+
+	playsound(src.loc, 'sound/machines/rpf/cargo_starttp.ogg', 100, 0)
+
+	spawn(2.2 SECONDS)
+		pickedpad.isselected()
+		var/obj/glowobj = new /obj/effect/overlay/cargopadglow(pickedloc)
+		playsound(pickedpad.loc, 'sound/machines/rpf/cargo_endtp.ogg', 200, 0)
+
+		spawn(2.65 SECONDS)
+			var/datum/effect/effect/system/spark_spread/sparks = new /datum/effect/effect/system/spark_spread()
+			sparks.set_up(3, 0, pickedloc)
+			sparks.start()
+			pickedpad.isselectedbrighter()
+
+			// Handle people standing on the pad
+			var/list/togib = pickedpad.get_people_on_turf(get_turf(pickedpad))
+			var/spawn_gibs = FALSE
+			for(var/mob/gibthisguy in togib)
+				if(gibthisguy.resting)
+					log_and_message_admins("[gibthisguy] has <span class='danger'>gibbed themselves</span> on the following cargo pad: [pickedpad]!")
+					gibthisguy.gib()
+				else
+					if(ishuman(gibthisguy))
+						var/mob/living/carbon/human/leg_removal = gibthisguy
+						var/obj/item/organ/external/L = leg_removal.get_organ(BP_L_LEG)
+						var/obj/item/organ/external/R = leg_removal.get_organ(BP_R_LEG)
+						if(L)
+							L.droplimb()
+						if(R)
+							R.droplimb()
+						new/obj/effect/gibspawner/human(get_turf(pickedpad))
+						spawn_gibs = TRUE
+			if(spawn_gibs)
+				new/obj/effect/gibspawner/human(get_turf(pickedpad))
+
+			// Spawn the crate
+			var/obj/A = new productpath(pickedloc)
+			A.desc = "A [productname] crate."
+			A.name = "[productname] crate"
+			if(productwill_contain)
+				create_objects_in_loc(A, productwill_contain)
+
+		spawn(2.7 SECONDS)
+			pickedpad.isselected()
+
+			spawn(0.1 SECONDS)
+				qdel(glowobj)
+				pickedpad.isdeselected()
+
+			playsound(src.loc, 'sound/machines/rpf/transcriptprint.ogg', 90, 0)
+
+			spawn(2 SECONDS)
+				resetlightping()
+				playsound(src.loc, 'sound/machines/rpf/ChatMsg.ogg', 100, 0)
+				useable = TRUE
 
 
 /obj/machinery/kaos/cargo_machine/red

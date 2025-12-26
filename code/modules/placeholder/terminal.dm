@@ -1175,6 +1175,55 @@ GLOBAL_LIST_EMPTY(chat_clients)
 			null)
 			)
 
+// Returns the list of command roles for cargo terminals based on faction
+/proc/get_command_roles(faction)
+	switch(faction)
+		if(RED_TEAM)
+			return list("Red Captain", "Red Logistics Lieutenant")
+		if(BLUE_TEAM)
+			return list("Blue Captain", "Blue Logistics Lieutenant")
+	return null
+
+// Checks if a living command staff member exists
+/proc/get_living_command(faction)
+	var/list/command_roles = get_command_roles(faction)
+	if(!command_roles)
+		return null
+
+	for(var/mob/living/carbon/human/H in GLOB.human_mob_list)
+		if(H.warfare_faction != faction)
+			continue
+		if(H.stat != DEAD && H.mind && (H.mind.assigned_role in command_roles))
+			return H.mind.assigned_role
+	return null
+
+// Topic handler for cargo terminals with command staff access control
+/obj/machinery/kaos/proc/cargo_topic_access_check(faction)
+	if(!usr || usr.stat || usr.restrained() || !Adjacent(usr))
+		return FALSE
+
+	var/list/command_roles = get_command_roles(faction)
+	if(!command_roles)
+		return FALSE
+
+	var/command_role = get_living_command(faction)
+	if(command_role)
+		var/mob/living/carbon/human/H = usr
+		if(!istype(H) || !H.mind || !(H.mind.assigned_role in command_roles))
+			to_chat(usr, SPAN_WARNING("This terminal is currently restricted to command staff. A [command_role] is on duty."))
+			return FALSE
+	return TRUE
+
+/obj/machinery/kaos/redcargo/Topic(href, href_list)
+	if(!cargo_topic_access_check(RED_TEAM))
+		return
+	return ..()
+
+/obj/machinery/kaos/bluecargo/Topic(href, href_list)
+	if(!cargo_topic_access_check(BLUE_TEAM))
+		return
+	return ..()
+
 GLOBAL_LIST_EMPTY(terminals)
 // THIS CODE IS FUCKING INSANE Oh MY GOd
 /obj/machinery/kaos/New()
