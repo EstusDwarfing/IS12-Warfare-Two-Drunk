@@ -63,6 +63,7 @@ SUBSYSTEM_DEF(warfare)
 	blue = new /datum/team
 	red = new /datum/team
 	SSwarfare = src
+	generate_cargo_discounts()  // Generate random discounts for Logistics Lieutenant
 	..()
 
 /datum/controller/subsystem/warfare/proc/end_warfare(var/loser)

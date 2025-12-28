@@ -224,7 +224,7 @@ GLOBAL_LIST_EMPTY(faction_dosh)
 	return ..()
 
 /obj/machinery/kaos/cargo_machine/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = 1)
-	var/list/data = get_ui_data()
+	var/list/data = get_ui_data(user)
 
 	ui = SSnanoui.try_update_ui(user, src, ui_key, ui, data, force_open)
 	if(!ui)
@@ -233,7 +233,7 @@ GLOBAL_LIST_EMPTY(faction_dosh)
 		ui.open()
 		ui.set_auto_update(1)
 
-/obj/machinery/kaos/cargo_machine/proc/get_ui_data()
+/obj/machinery/kaos/cargo_machine/proc/get_ui_data(mob/user)
 	var/list/data = list()
 
 	data["balance"] = GLOB.faction_dosh[id]
@@ -264,12 +264,20 @@ GLOBAL_LIST_EMPTY(faction_dosh)
 		var/cat_item_index = 1
 		for(var/product in products)
 			if(product["category"] == selected_category)
-				var/price = product["price"]
-				var/can_afford = (GLOB.faction_dosh[id] >= price)
+				var/original_price = product["price"]
+				var/item_name = product["name"]
+
+				// Check for discounts (Logistics Lieutenant only)
+				var/discount_percent = get_item_discount(item_name, user)
+				var/final_price = discount_percent ? get_discounted_price(item_name, original_price, user) : original_price
+
+				var/can_afford = (GLOB.faction_dosh[id] >= final_price)
 				items += list(list(
 					"index" = cat_item_index,
-					"name" = product["name"],
-					"price" = price,
+					"name" = item_name,
+					"price" = final_price,
+					"original_price" = discount_percent ? original_price : null,
+					"discount_percent" = discount_percent ? discount_percent : null,
 					"description" = product["description"] ? product["description"] : "",
 					"can_afford" = can_afford,
 					"selected" = (product == selected_product)
@@ -321,8 +329,11 @@ GLOBAL_LIST_EMPTY(faction_dosh)
 			if(!product)
 				return TOPIC_REFRESH
 
-			var/price = product["price"]
+			var/original_price = product["price"]
 			var/productname = product["name"]
+
+			// Apply discount if user is Logistics Lieutenant
+			var/price = get_discounted_price(productname, original_price, user)
 
 			if(GLOB.faction_dosh[id] < price)
 				to_chat(user, "\icon[src]Insufficient funds to purchase [productname].")
