@@ -40,7 +40,11 @@
                 </td>
                 <td>
                     {{if value.discount_percent}}
-                        <span class="good">{{:value.price}} Cr</span>
+                        {{if value.can_afford}}
+                            <span class="good">{{:value.price}} Cr</span>
+                        {{else}}
+                            <span class="bad">{{:value.price}} Cr</span>
+                        {{/if}}
                         <span style="color: #00ff00; font-size: 0.85em; background: #003300; padding: 1px 3px; margin-left: 4px;">-{{:value.discount_percent}}%</span>
                     {{else}}
                         {{if value.can_afford}}
